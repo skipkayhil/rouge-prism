@@ -34,7 +34,7 @@ module Rouge
         COLON: Punctuation,
         COLON_COLON: Punctuation,
         COMMA: Punctuation,
-        COMMENT: Comment,
+        COMMENT: Comment::Single,
         CONSTANT: Name::Constant,
         DOT: Punctuation,
         DOT_DOT: Operator,
@@ -55,7 +55,7 @@ module Rouge
         HEREDOC_END: Literal::String::Heredoc,
         HEREDOC_START: Literal::String::Heredoc,
         IDENTIFIER: Name,
-        IGNORED_NEWLINE: Text::Whitespace,
+        IGNORED_NEWLINE: Text,
         INSTANCE_VARIABLE: Name::Variable::Instance,
         INTEGER: Literal::Number::Integer,
         KEYWORD_ALIAS: Keyword,
@@ -86,7 +86,7 @@ module Rouge
         LESS_LESS_EQUAL: Operator,
         METHOD_NAME: Name::Function,
         MINUS: Operator,
-        NEWLINE: Text::Whitespace,
+        NEWLINE: Text,
         NUMBERED_REFERENCE: Name::Variable::Global,
         PARENTHESIS_LEFT: Punctuation,
         PARENTHESIS_RIGHT: Punctuation,
@@ -115,7 +115,7 @@ module Rouge
         STRING_CONTENT: Literal::String,
         STRING_END: Literal::String::Other,
         SYMBOL_BEGIN: Literal::String::Symbol,
-        WORDS_SEP: Text::Whitespace,
+        WORDS_SEP: Text,
       }
 
       def stream_tokens(string)
@@ -125,12 +125,11 @@ module Rouge
 
         values = Prism.lex(string).value
 
-        values.each_with_index do |(token, _), i|
+        while (token, _ = values.shift) do
           if (missing_spaces = token.location.start_offset - last_byte) && missing_spaces > 0
-            yield [Text::Whitespace, " " * missing_spaces]
+            yield [Text, " " * missing_spaces]
           end
 
-          binding.irb if token.value == "d"
           raise "#{token.type}: #{token.value}" unless PRISM_TO_ROUGE.key? token.type
 
           yield [PRISM_TO_ROUGE.fetch(token.type), token.value]
