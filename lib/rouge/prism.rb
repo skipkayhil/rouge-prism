@@ -52,7 +52,7 @@ module Rouge
         GLOBAL_VARIABLE: Name::Variable::Global,
         GREATER: Keyword,
         GREATER_EQUAL: Keyword,
-        HEREDOC_END: Str::Heredoc,
+        # HEREDOC_END: Str::Heredoc,
         HEREDOC_START: Str::Heredoc,
         IDENTIFIER: Name,
         IGNORED_NEWLINE: Text,
@@ -94,7 +94,7 @@ module Rouge
         PERCENT_EQUAL: Operator,
         PERCENT_LOWER_I: Str::Other,
         PERCENT_LOWER_W: Str::Other,
-        PERCENT_LOWER_X: Str::Other,
+        PERCENT_LOWER_X: Str::Other, # Str::Backtick ?
         PERCENT_UPPER_I: Str::Other,
         PERCENT_UPPER_W: Str::Other,
         PIPE: Operator,
@@ -106,60 +106,87 @@ module Rouge
         UPLUS: Text, # TODO
         QUESTION_MARK: Punctuation,
         REGEXP_BEGIN: Str::Regex,
-        REGEXP_END: Str::Regex,
+        # REGEXP_END: Str::Regex,
         SEMICOLON: Punctuation,
         SLASH: Operator,
         SLASH_EQUAL: Operator,
         STAR: Operator,
-        STRING_BEGIN: Str::Other,
+        # STRING_BEGIN delegates to STRING_DELIMETER_TO_ROUGE
         STRING_CONTENT: Str,
-        STRING_END: Str::Other,
+        # STRING_END: Str::Other,
         SYMBOL_BEGIN: Str::Symbol,
         WORDS_SEP: Text,
       }
 
       STRING_DELIMETER_TO_ROUGE = {
-        " " => Str::Other,
         "'" => Str::Single,
         '"' => Str::Double,
-        "`" => Str::Backtick,
-        ")" => Str::Other,
-        "}" => Str::Other,
-        "]" => Str::Other,
-        "#" => Str::Other,
-        "% " => Str::Other,
-        "%'" => Str::Other,
-        "%(" => Str::Other,
-        "%q'" => Str::Other,
-        "%q(" => Str::Other,
-        "%q[" => Str::Other,
-        "%Q'" => Str::Other,
-        "%Q(" => Str::Other,
+        "% " => Str::Other, # this one's wild...
+        "%'" => Str::Other, # interpolatable
+        "%(" => Str::Other, # interpolatable
+        "%q'" => Str::Other, # non-interpolatable
+        "%q(" => Str::Other, # non-interpolatable
+        "%q[" => Str::Other, # non-interpolatable
+        "%Q'" => Str::Other, # interpolatable
+        "%Q(" => Str::Other, # interpolatable
       }
 
       def stream_tokens(string, &block)
         require "prism"
 
         @last_byte = 0
+        @string_type_stack = []
 
         values = Prism.lex(string).value
 
         while (token, _ = values.shift) do
           yield_whitespace_until(token, &block)
 
-          raise "#{token.type}: #{token.value}" unless PRISM_TO_ROUGE.key? token.type
+          # raise "#{token.type}: #{token.value}" unless PRISM_TO_ROUGE.key? token.type
 
           case token.type
-          when :STRING_BEGIN, :STRING_END
+          when :BACKTICK, :HEREDOC_START, :REGEXP_BEGIN,
+               :PERCENT_LOWER_I, :PERCENT_LOWER_W, :PERCENT_LOWER_X,
+               :PERCENT_UPPER_I, :PERCENT_UPPER_W
+            type = PRISM_TO_ROUGE.fetch(token.type)
+
+            @string_type_stack << type
+
+            block.call(type, token.value)
+            @last_byte = token.location.end_offset
+          when :STRING_BEGIN
             type = STRING_DELIMETER_TO_ROUGE.fetch(token.value)
+
+            @string_type_stack << type
+
+            block.call(type, token.value)
+            @last_byte = token.location.end_offset
+          when :HEREDOC_END, :REGEXP_END, :STRING_END
+            stack_type = @string_type_stack.pop
+
+            block.call(stack_type, token.value)
+            @last_byte = token.location.end_offset
+          when :STRING_CONTENT
+            type = @string_type_stack.last
 
             block.call(type, token.value)
             @last_byte = token.location.end_offset
           when :SYMBOL_BEGIN
-            symbol_identifier, _ = values.shift
+            if token.value == ":"
+              # :example
+              symbol_identifier, _ = values.shift
 
-            block.call(Str::Symbol, "#{token.value}#{symbol_identifier.value}")
-            @last_byte = symbol_identifier.location.end_offset
+              block.call(Str::Symbol, "#{token.value}#{symbol_identifier.value}")
+              @last_byte = symbol_identifier.location.end_offset
+            else
+              # :"example"
+              type = Str::Symbol
+
+              @string_type_stack << type
+
+              block.call(type, token.value)
+              @last_byte = token.location.end_offset
+            end
           else
             yield_token(token, &block)
           end
