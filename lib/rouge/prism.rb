@@ -187,6 +187,8 @@ module Rouge
               block.call(type, token.value)
               @last_byte = token.location.end_offset
             end
+          when :EOF
+            # do nothing?
           else
             yield_token(token, &block)
           end
