@@ -23,13 +23,13 @@ module Rouge
 
       PRISM_TO_ROUGE = {
         __END__: Comment::Preproc,
-        BACKTICK: Literal::String::Backtick,
+        BACKTICK: Str::Backtick,
         BRACE_LEFT: Punctuation,
         BRACE_RIGHT: Punctuation,
         BRACKET_LEFT: Punctuation,
         BRACKET_LEFT_ARRAY: Punctuation,
         BRACKET_RIGHT: Punctuation,
-        CHARACTER_LITERAL: Literal::String::Char,
+        CHARACTER_LITERAL: Str::Char,
         CLASS_VARIABLE: Name::Variable::Class,
         COLON: Punctuation,
         COLON_COLON: Punctuation,
@@ -42,9 +42,9 @@ module Rouge
         EMBDOC_BEGIN: Comment,
         EMBDOC_END: Comment,
         EMBDOC_LINE: Comment,
-        EMBVAR: Literal::String::Interpol,
-        EMBEXPR_BEGIN: Literal::String::Interpol,
-        EMBEXPR_END: Literal::String::Interpol,
+        EMBVAR: Str::Interpol,
+        EMBEXPR_BEGIN: Str::Interpol,
+        EMBEXPR_END: Str::Interpol,
         EOF: Comment::Preproc,
         EQUAL: Operator,
         EQUAL_EQUAL: Operator,
@@ -52,8 +52,8 @@ module Rouge
         GLOBAL_VARIABLE: Name::Variable::Global,
         GREATER: Keyword,
         GREATER_EQUAL: Keyword,
-        HEREDOC_END: Literal::String::Heredoc,
-        HEREDOC_START: Literal::String::Heredoc,
+        HEREDOC_END: Str::Heredoc,
+        HEREDOC_START: Str::Heredoc,
         IDENTIFIER: Name,
         IGNORED_NEWLINE: Text,
         INSTANCE_VARIABLE: Name::Variable::Instance,
@@ -79,7 +79,7 @@ module Rouge
         KEYWORD_UNLESS_MODIFIER: Keyword,
         KEYWORD_TRUE: Keyword::Pseudo,
         KEYWORD_WHILE: Keyword,
-        LABEL: Literal::String::Symbol,
+        LABEL: Str::Symbol,
         LAMBDA_BEGIN: Punctuation,
         LESS: Punctuation,
         LESS_LESS: Punctuation,
@@ -92,11 +92,11 @@ module Rouge
         PARENTHESIS_RIGHT: Punctuation,
         PERCENT: Operator,
         PERCENT_EQUAL: Operator,
-        PERCENT_LOWER_I: Literal::String::Other,
-        PERCENT_LOWER_W: Literal::String::Other,
-        PERCENT_LOWER_X: Literal::String::Other,
-        PERCENT_UPPER_I: Literal::String::Other,
-        PERCENT_UPPER_W: Literal::String::Other,
+        PERCENT_LOWER_I: Str::Other,
+        PERCENT_LOWER_W: Str::Other,
+        PERCENT_LOWER_X: Str::Other,
+        PERCENT_UPPER_I: Str::Other,
+        PERCENT_UPPER_W: Str::Other,
         PIPE: Operator,
         PIPE_EQUAL: Operator,
         PIPE_PIPE: Operator,
@@ -105,36 +105,56 @@ module Rouge
         UMINUS: Text, # TODO
         UPLUS: Text, # TODO
         QUESTION_MARK: Punctuation,
-        REGEXP_BEGIN: Literal::String::Regex,
-        REGEXP_END: Literal::String::Regex,
+        REGEXP_BEGIN: Str::Regex,
+        REGEXP_END: Str::Regex,
         SEMICOLON: Punctuation,
         SLASH: Punctuation,
         SLASH_EQUAL: Operator,
         STAR: Operator,
-        STRING_BEGIN: Literal::String::Other,
-        STRING_CONTENT: Literal::String,
-        STRING_END: Literal::String::Other,
-        SYMBOL_BEGIN: Literal::String::Symbol,
+        STRING_BEGIN: Str::Other,
+        STRING_CONTENT: Str,
+        STRING_END: Str::Other,
+        SYMBOL_BEGIN: Str::Symbol,
         WORDS_SEP: Text,
       }
 
-      def stream_tokens(string)
+      def stream_tokens(string, &block)
         require "prism"
 
-        last_byte = 0
+        @last_byte = 0
 
         values = Prism.lex(string).value
 
         while (token, _ = values.shift) do
-          if (missing_spaces = token.location.start_offset - last_byte) && missing_spaces > 0
-            yield [Text, " " * missing_spaces]
-          end
+          yield_whitespace_until(token, &block)
 
           raise "#{token.type}: #{token.value}" unless PRISM_TO_ROUGE.key? token.type
 
-          yield [PRISM_TO_ROUGE.fetch(token.type), token.value]
+          case token.type
+          when :STRING_BEGIN
+            block.call(Str::Single, token.value)
+            @last_byte = token.location.end_offset
+          when :SYMBOL_BEGIN
+            symbol_identifier, _ = values.shift
 
-          last_byte = token.location.end_offset
+            block.call(Str::Symbol, "#{token.value}#{symbol_identifier.value}")
+            @last_byte = symbol_identifier.location.end_offset
+          else
+            yield_token(token, &block)
+          end
+        end
+      end
+
+      private
+
+      def yield_token(token, &block)
+        block.call(PRISM_TO_ROUGE.fetch(token.type), token.value)
+        @last_byte = token.location.end_offset
+      end
+
+      def yield_whitespace_until(token, &block)
+        if (missing_spaces = token.location.start_offset - @last_byte) && missing_spaces > 0
+          block.call(Text, " " * missing_spaces)
         end
       end
     end
