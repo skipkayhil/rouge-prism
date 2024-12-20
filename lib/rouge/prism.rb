@@ -118,6 +118,25 @@ module Rouge
         WORDS_SEP: Text,
       }
 
+      STRING_DELIMETER_TO_ROUGE = {
+        " " => Str::Other,
+        "'" => Str::Single,
+        '"' => Str::Double,
+        "`" => Str::Backtick,
+        ")" => Str::Other,
+        "}" => Str::Other,
+        "]" => Str::Other,
+        "#" => Str::Other,
+        "% " => Str::Other,
+        "%'" => Str::Other,
+        "%(" => Str::Other,
+        "%q'" => Str::Other,
+        "%q(" => Str::Other,
+        "%q[" => Str::Other,
+        "%Q'" => Str::Other,
+        "%Q(" => Str::Other,
+      }
+
       def stream_tokens(string, &block)
         require "prism"
 
@@ -131,8 +150,10 @@ module Rouge
           raise "#{token.type}: #{token.value}" unless PRISM_TO_ROUGE.key? token.type
 
           case token.type
-          when :STRING_BEGIN
-            block.call(Str::Single, token.value)
+          when :STRING_BEGIN, :STRING_END
+            type = STRING_DELIMETER_TO_ROUGE.fetch(token.value)
+
+            block.call(type, token.value)
             @last_byte = token.location.end_offset
           when :SYMBOL_BEGIN
             symbol_identifier, _ = values.shift
