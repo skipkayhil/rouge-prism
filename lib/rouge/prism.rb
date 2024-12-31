@@ -40,7 +40,7 @@ module Rouge
         DOT_DOT: Operator,
         DOT_DOT_DOT: Operator,
         EMBDOC_BEGIN: Comment::Multiline,
-        EMBDOC_END: Comment::Multiline,
+        # EMBDOC_END: Comment::Multiline,
         EMBDOC_LINE: Comment::Multiline,
         EMBVAR: Str::Interpol,
         EMBEXPR_BEGIN: Str::Interpol,
@@ -257,6 +257,16 @@ module Rouge
             type = @token_starts.fetch(token.location.start_offset, Name)
 
             block.call(type, token.value)
+            @last_byte = token.location.end_offset
+          when :COMMENT
+            # Keep single line comments as separate tokens instead of grouping
+            # them into a single <span> (also no trailing newline inside the <span>)
+            block.call(Comment::Single, token.value.strip)
+            block.call(Text, +"\n")
+            @last_byte = token.location.end_offset
+          when :EMBDOC_END
+            block.call(Comment::Multiline, token.value.strip)
+            block.call(Text, +"\n")
             @last_byte = token.location.end_offset
           when :EOF
             # do nothing?
