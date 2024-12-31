@@ -54,7 +54,7 @@ module Rouge
         GREATER_EQUAL: Operator,
         # HEREDOC_END: Str::Heredoc,
         HEREDOC_START: Str::Heredoc,
-        IDENTIFIER: Name,
+        # IDENTIFIER: Name,
         IGNORED_NEWLINE: Text,
         INSTANCE_VARIABLE: Name::Variable::Instance,
         INTEGER: Literal::Number::Integer,
@@ -131,13 +131,48 @@ module Rouge
         "%Q(" => Str::Other, # interpolatable
       }
 
-      def stream_tokens(string, &block)
-        require "prism"
+      require "prism"
 
+      class LocationVisitor < Prism::Visitor
+        def initialize(location_starts)
+          @location_starts = location_starts
+        end
+
+        def visit_call_node(node)
+          super
+
+          # a.()
+          # CallNode can have no message
+          #
+          # Checking for call operator location means we only highlight things
+          # that are _definitely_ function calls like
+          #
+          # x.a
+          #   ^
+          #
+          # The x may be a function call, but may also be a local variable
+          # (depending on the surrounding context). We _could_ use the context
+          # and always get the "right" answer, but maybe blog code snippets
+          # would prefer "local" by default instead (hence, checking for .)
+          if node.message_loc && node.call_operator_loc
+            @location_starts[node.message_loc.start_offset] = Token::Tokens::Name::Function
+          end
+        end
+
+        def visit_def_node(node)
+          super
+
+          @location_starts[node.name_loc.start_offset] = Token::Tokens::Name::Function
+        end
+      end
+
+      def stream_tokens(string, &block)
         @last_byte = 0
         @string_type_stack = []
+        @token_starts = {}
 
-        values = Prism.lex(string).value
+        ast, values = Prism.parse_lex(string).value
+        ast.accept(LocationVisitor.new(@token_starts))
 
         while (token, _ = values.shift) do
           yield_whitespace_until(token, &block)
@@ -187,6 +222,11 @@ module Rouge
               block.call(type, token.value)
               @last_byte = token.location.end_offset
             end
+          when :IDENTIFIER
+            type = @token_starts.fetch(token.location.start_offset, Name)
+
+            block.call(type, token.value)
+            @last_byte = token.location.end_offset
           when :EOF
             # do nothing?
           else
