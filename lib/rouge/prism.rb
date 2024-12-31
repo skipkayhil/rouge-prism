@@ -35,7 +35,7 @@ module Rouge
         COLON_COLON: Operator,
         COMMA: Punctuation,
         COMMENT: Comment::Single,
-        CONSTANT: Name::Constant,
+        # CONSTANT: Name::Constant,
         DOT: Punctuation,
         DOT_DOT: Operator,
         DOT_DOT_DOT: Operator,
@@ -159,10 +159,36 @@ module Rouge
           end
         end
 
+        def visit_class_node(node)
+          super
+
+          name_start_offset = case node.constant_path
+          in Prism::ConstantReadNode
+            node.constant_path.location.start_offset
+          in Prism::ConstantPathNode
+            node.constant_path.name_loc.start_offset
+          end
+
+          @location_starts[name_start_offset] = Token::Tokens::Name::Class
+        end
+
         def visit_def_node(node)
           super
 
           @location_starts[node.name_loc.start_offset] = Token::Tokens::Name::Function
+        end
+
+        def visit_module_node(node)
+          super
+
+          name_start_offset = case node.constant_path
+          in Prism::ConstantReadNode
+            node.constant_path.location.start_offset
+          in Prism::ConstantPathNode
+            node.constant_path.name_loc.start_offset
+          end
+
+          @location_starts[name_start_offset] = Token::Tokens::Name::Namespace
         end
       end
 
@@ -222,6 +248,11 @@ module Rouge
               block.call(type, token.value)
               @last_byte = token.location.end_offset
             end
+          when :CONSTANT
+            type = @token_starts.fetch(token.location.start_offset, Name::Constant)
+
+            block.call(type, token.value)
+            @last_byte = token.location.end_offset
           when :IDENTIFIER
             type = @token_starts.fetch(token.location.start_offset, Name)
 
