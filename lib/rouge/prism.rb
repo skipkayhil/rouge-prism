@@ -53,7 +53,7 @@ module Rouge
         GREATER: Operator,
         GREATER_EQUAL: Operator,
         # HEREDOC_END: Str::Heredoc,
-        HEREDOC_START: Str::Heredoc,
+        # HEREDOC_START: Str::Heredoc,
         # IDENTIFIER: Name,
         IGNORED_NEWLINE: Text,
         INSTANCE_VARIABLE: Name::Variable::Instance,
@@ -196,17 +196,20 @@ module Rouge
         @last_byte = 0
         @string_type_stack = []
         @token_starts = {}
+        @heredoc_queue = []
 
         ast, values = Prism.parse_lex(string).value
         ast.accept(LocationVisitor.new(@token_starts))
 
         while (token, _ = values.shift) do
+          maybe_empty_heredoc_queue(token, &block)
+
           yield_whitespace_until(token, &block)
 
           # raise "#{token.type}: #{token.value}" unless PRISM_TO_ROUGE.key? token.type
 
           case token.type
-          when :BACKTICK, :HEREDOC_START, :REGEXP_BEGIN,
+          when :BACKTICK, :REGEXP_BEGIN,
                :PERCENT_LOWER_I, :PERCENT_LOWER_W, :PERCENT_LOWER_X,
                :PERCENT_UPPER_I, :PERCENT_UPPER_W
             type = PRISM_TO_ROUGE.fetch(token.type)
@@ -215,6 +218,14 @@ module Rouge
 
             block.call(type, token.value)
             @last_byte = token.location.end_offset
+          when :HEREDOC_START
+            block.call(Str::Heredoc, token.value)
+            @last_byte = token.location.end_offset
+
+            while (heredoc_part, _ = values.shift) && heredoc_part.type != :HEREDOC_END
+              @heredoc_queue << heredoc_part
+            end
+            @heredoc_queue << heredoc_part
           when :STRING_BEGIN
             type = STRING_DELIMETER_TO_ROUGE.fetch(token.value)
 
@@ -286,6 +297,28 @@ module Rouge
       def yield_whitespace_until(token, &block)
         if (missing_spaces = token.location.start_offset - @last_byte) && missing_spaces > 0
           block.call(Text, " " * missing_spaces)
+        end
+      end
+
+      def maybe_empty_heredoc_queue(token, &block)
+        while !@heredoc_queue.empty?
+          return unless token.location.start_offset > @heredoc_queue.first.location.start_offset
+
+          while (heredoc_part = @heredoc_queue.shift) && heredoc_part.type != :HEREDOC_END
+            type = case heredoc_part.type
+            when :STRING_CONTENT
+              Str::Heredoc
+            when :IDENTIFIER
+              Name
+            else
+              PRISM_TO_ROUGE.fetch(heredoc_part.type)
+            end
+
+            block.call(type, heredoc_part.value)
+          end
+
+          block.call(Str::Heredoc, heredoc_part.value)
+          @last_byte = token.location.end_offset
         end
       end
     end
