@@ -5,4 +5,6 @@ require "megatest/test_task"
 
 Megatest::TestTask.create
 
-task default: %i[test]
+require "standard/rake"
+
+task default: %i[test standard]

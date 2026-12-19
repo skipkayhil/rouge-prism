@@ -8,17 +8,17 @@ module Rouge
     class Lexer < Rouge::Lexer
       title "Ruby"
       desc "The Ruby programming language (ruby-lang.org)"
-      tag 'ruby'
-      aliases 'rb'
-      filenames '*.rb', '*.ruby', '*.rbw', '*.rake', '*.gemspec', '*.podspec',
-                'Rakefile', 'Guardfile', 'Gemfile', 'Capfile', 'Podfile',
-                'Vagrantfile', '*.ru', '*.prawn', 'Berksfile', '*.arb',
-                'Dangerfile', 'Fastfile', 'Deliverfile', 'Appfile'
+      tag "ruby"
+      aliases "rb"
+      filenames "*.rb", "*.ruby", "*.rbw", "*.rake", "*.gemspec", "*.podspec",
+        "Rakefile", "Guardfile", "Gemfile", "Capfile", "Podfile",
+        "Vagrantfile", "*.ru", "*.prawn", "Berksfile", "*.arb",
+        "Dangerfile", "Fastfile", "Deliverfile", "Appfile"
 
-      mimetypes 'text/x-ruby', 'application/x-ruby'
+      mimetypes "text/x-ruby", "application/x-ruby"
 
       def self.detect?(text)
-        return true if text.shebang? 'ruby'
+        true if text.shebang? "ruby"
       end
 
       PRISM_TO_ROUGE = {
@@ -117,7 +117,7 @@ module Rouge
         STRING_CONTENT: Str,
         # STRING_END: Str::Other,
         SYMBOL_BEGIN: Str::Symbol,
-        WORDS_SEP: Text,
+        WORDS_SEP: Text
       }
 
       STRING_DELIMETER_TO_ROUGE = {
@@ -130,7 +130,7 @@ module Rouge
         "%q(" => Str::Other, # non-interpolatable
         "%q[" => Str::Other, # non-interpolatable
         "%Q'" => Str::Other, # interpolatable
-        "%Q(" => Str::Other, # interpolatable
+        "%Q(" => Str::Other # interpolatable
       }
 
       require "prism"
@@ -203,7 +203,7 @@ module Rouge
         ast, values = ::Prism.parse_lex(string).value
         ast.accept(LocationVisitor.new(@token_starts))
 
-        while (token, _ = values.shift) do
+        while (token, _ = values.shift)
           maybe_empty_heredoc_queue(token, &block)
 
           yield_whitespace_until(token, &block)
@@ -303,7 +303,7 @@ module Rouge
       end
 
       def maybe_empty_heredoc_queue(token, &block)
-        while !@heredoc_queue.empty?
+        until @heredoc_queue.empty?
           return unless token.location.start_offset > @heredoc_queue.first.location.start_offset
 
           while (heredoc_part = @heredoc_queue.shift) && heredoc_part.type != :HEREDOC_END
