@@ -25,6 +25,7 @@ module Rouge
         __END__: Comment::Preproc,
         BACKTICK: Str::Backtick,
         BRACE_LEFT: Punctuation,
+        BRACE_LEFT_HASH: Punctuation,
         BRACE_RIGHT: Punctuation,
         BRACKET_LEFT: Punctuation,
         BRACKET_LEFT_ARRAY: Punctuation,
@@ -48,6 +49,7 @@ module Rouge
         EOF: Comment::Preproc,
         EQUAL: Operator,
         EQUAL_EQUAL: Operator,
+        EQUAL_GREATER: Operator,
         FLOAT: Literal::Number::Float,
         GLOBAL_VARIABLE: Name::Variable::Global,
         GREATER: Operator,
@@ -133,7 +135,7 @@ module Rouge
 
       require "prism"
 
-      class LocationVisitor < Prism::Visitor
+      class LocationVisitor < ::Prism::Visitor
         def initialize(location_starts)
           @location_starts = location_starts
         end
@@ -163,9 +165,9 @@ module Rouge
           super
 
           name_start_offset = case node.constant_path
-          in Prism::ConstantReadNode
+          in ::Prism::ConstantReadNode
             node.constant_path.location.start_offset
-          in Prism::ConstantPathNode
+          in ::Prism::ConstantPathNode
             node.constant_path.name_loc.start_offset
           end
 
@@ -182,9 +184,9 @@ module Rouge
           super
 
           name_start_offset = case node.constant_path
-          in Prism::ConstantReadNode
+          in ::Prism::ConstantReadNode
             node.constant_path.location.start_offset
-          in Prism::ConstantPathNode
+          in ::Prism::ConstantPathNode
             node.constant_path.name_loc.start_offset
           end
 
@@ -198,7 +200,7 @@ module Rouge
         @token_starts = {}
         @heredoc_queue = []
 
-        ast, values = Prism.parse_lex(string).value
+        ast, values = ::Prism.parse_lex(string).value
         ast.accept(LocationVisitor.new(@token_starts))
 
         while (token, _ = values.shift) do

@@ -1,4 +1,8 @@
 # frozen_string_literal: true
 
 require "bundler/gem_tasks"
-task default: %i[]
+require "megatest/test_task"
+
+Megatest::TestTask.create
+
+task default: %i[test]
