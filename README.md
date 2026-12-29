@@ -2,6 +2,9 @@
 
 A [`rouge`][] lexer for Ruby using [`prism`][]!
 
+[`rouge`]: https://codeberg.org/rouge-ruby/rouge
+[`prism`]: https://github.com/ruby/prism
+
 ## Installation
 
 Install the gem and add to the application's Gemfile by executing:
