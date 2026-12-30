@@ -100,7 +100,7 @@ class TestRougePrism < RougePrismTestCase
       ["Literal.String.Regex", "/[abc]/"],
       ["Text", "\n\n"],
       ["Comment.Single", "# This is a comment"],
-      ["Text", "\n\n"], # TODO bug, should be single \n
+      ["Text", "\n"],
       ["Keyword", "class"],
       ["Text", " "],
       ["Name.Class", "Person"],
@@ -217,6 +217,25 @@ class TestRougePrism < RougePrismTestCase
       ["Operator", "+"],
       ["Text", " "],
       ["Name", "bar"],
+      ["Text", "\n"]
+    ])
+  end
+
+  test "EMBDOC" do
+    code = <<~RUBY
+      6
+      =begin
+      or
+      =end
+      7
+    RUBY
+
+    assert_tokens(code, [
+      ["Literal.Number.Integer", "6"],
+      ["Text", "\n"],
+      ["Comment.Multiline", "=begin\nor\n=end"],
+      ["Text", "\n"],
+      ["Literal.Number.Integer", "7"],
       ["Text", "\n"]
     ])
   end

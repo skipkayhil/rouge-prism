@@ -337,8 +337,7 @@ module Rouge
           when :COMMENT
             # Keep single line comments as separate tokens instead of grouping
             # them into a single <span> (also no trailing newline inside the <span>)
-            block.call(Comment::Single, token.value.strip)
-            block.call(Text, +"\n")
+            block.call(Comment::Single, token.value)
             @last_byte = token.location.end_offset
           when :EMBDOC_END
             block.call(Comment::Multiline, token.value.strip)
