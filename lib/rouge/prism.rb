@@ -191,7 +191,7 @@ module Rouge
         WORDS_SEP: Text,
         WORDS_SEP_IMPLICIT: Str::Other,
         # XSTRING_BEGIN TODO what is this
-        __END__: Comment::Preproc,
+        __END__: Comment::Preproc
       }
 
       STRING_DELIMETER_TO_ROUGE = {
