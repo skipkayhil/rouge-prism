@@ -34,7 +34,7 @@ class TestRougePrism < RougePrismTestCase
     RUBY
 
     assert_tokens(code, [
-      ["Name", "require"], # Name.Builtin in Rouge
+      ["Name.Function", "require"], # Name.Builtin in Rouge
       ["Text", " "],
       ["Literal.String.Double", "\"gem\""],
       ["Text", "\n\n"],
@@ -105,7 +105,7 @@ class TestRougePrism < RougePrismTestCase
       ["Text", " "],
       ["Name.Class", "Person"],
       ["Text", "\n  \n  "],
-      ["Name", "attr_accessor"], # Name.Builtin in Rouge
+      ["Name.Function", "attr_accessor"], # Name.Builtin in Rouge
       ["Text", " "],
       ["Literal.String.Symbol", ":name"],
       ["Text", "\n  \n  "],
@@ -157,7 +157,7 @@ class TestRougePrism < RougePrismTestCase
       ["Literal.String.Double", "\"Chris\""],
       ["Punctuation", ")"],
       ["Text", "\n"],
-      ["Name", "print"], # Name.Builtin in Rouge
+      ["Name.Function", "print"], # Name.Builtin in Rouge
       ["Text", " "],
       ["Name.Constant", "Person"],
       ["Operator", "::"],
@@ -176,7 +176,7 @@ class TestRougePrism < RougePrismTestCase
       # ["Literal.String.Escape", "\\n"],
       # ["Literal.String.Double", "\""],
       ["Text", "\n"],
-      ["Name", "puts"], # Name.Builtin in Rouge
+      ["Name.Function", "puts"], # Name.Builtin in Rouge
       ["Text", " "],
       ["Literal.String.Double", "\"another "],
       ["Literal.String.Interpol", "\#{"],
@@ -191,6 +191,32 @@ class TestRougePrism < RougePrismTestCase
       ["Name.Function", "name"],
       ["Literal.String.Interpol", "}"],
       ["Literal.String.Double", "\""],
+      ["Text", "\n"]
+    ])
+  end
+
+  test "CallNode" do
+    code = <<~RUBY
+      foo.bar
+    RUBY
+
+    assert_tokens(code, [
+      ["Name", "foo"],
+      ["Punctuation", "."],
+      ["Name.Function", "bar"],
+      ["Text", "\n"]
+    ])
+
+    code = <<~RUBY
+      foo + bar
+    RUBY
+
+    assert_tokens(code, [
+      ["Name", "foo"],
+      ["Text", " "],
+      ["Operator", "+"],
+      ["Text", " "],
+      ["Name", "bar"],
       ["Text", "\n"]
     ])
   end

@@ -217,20 +217,9 @@ module Rouge
         def visit_call_node(node)
           super
 
-          # a.()
-          # CallNode can have no message
-          #
-          # Checking for call operator location means we only highlight things
-          # that are _definitely_ function calls like
-          #
-          # x.a
-          #   ^
-          #
-          # The x may be a function call, but may also be a local variable
-          # (depending on the surrounding context). We _could_ use the context
-          # and always get the "right" answer, but maybe blog code snippets
-          # would prefer "local" by default instead (hence, checking for .)
-          if node.message_loc && node.call_operator_loc
+          # We may want to actually track locals, but this quickly catches all
+          # of the cases that _can't_ be locals
+          unless node.variable_call?
             @location_starts[node.message_loc.start_offset] = Token::Tokens::Name::Function
           end
         end
